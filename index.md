@@ -22,6 +22,9 @@ the butler command, or accessing butler via python, should have permission
 192.168.0.100:5432:lsstdb1:my_db_account:my_db_account_credential
 ```
 
+For iDACs that need to use a read-only DB account, and/or use a account name
+other than `rubin`, see section `Database account` below.
+
 ## The file layout of DP2 data
 
 Under the iDAC storage path were DP2 data are transferred (we refer this directory
@@ -143,3 +146,23 @@ registry:
 If your `butler.yaml` is stored in a webdav store, you will need to setup environment
 variable `LSST_RESOURCES_WEBDAV_CONFIG`, pointing to a yaml config file. For more
 detail, refers to https://pipelines.lsst.io/modules/lsst.resources/dav.html
+
+### Database account
+
+For iDACs using a DB account name other than `rubin`, modify `butler.yaml` to include
+the new DB account name like the following:
+
+```
+  db: postgresql://<db_account>@192.168.0.100:5432/lsstdb1
+```
+
+(Don't foreget to also update the credential file `$HOME/.lsst/postgres-credentials.txt`)
+
+A plain read-only DB accont is not sufficient to work with butler. The following 
+adjustment will be needed to that read-only DB account
+
+```
+GRANT USAGE ON SCHEMA <schema_name> TO <username>;
+GRANT SELECT ON ALL TABLES in SCHEMA <schema_name> TO <username>;
+ALTER DEFAULT PRIVILEGES IN SCHEMA <schema_name> GRANT SELECT ON TABLES TO <username>;
+```
