@@ -153,7 +153,7 @@ For iDACs using a DB account name other than `rubin`, modify `butler.yaml` to in
 the new DB account name like the following:
 
 ```
-  db: postgresql://<db_account>@192.168.0.100:5432/lsstdb1
+  db: postgresql://<my_db_account>@192.168.0.100:5432/lsstdb1
 ```
 
 (Don't foreget to also update the credential file `$HOME/.lsst/postgres-credentials.txt`)
@@ -162,7 +162,7 @@ A plain read-only DB accont is not sufficient to work with butler. The following
 adjustment will be needed to that read-only DB account
 
 ```
-GRANT USAGE ON SCHEMA <schema_name> TO <username>;
-GRANT SELECT ON ALL TABLES in SCHEMA <schema_name> TO <username>;
-ALTER DEFAULT PRIVILEGES IN SCHEMA <schema_name> GRANT SELECT ON TABLES TO <username>;
+GRANT USAGE ON SCHEMA <schema_name> TO <my_db_account>;
+GRANT SELECT ON ALL TABLES in SCHEMA <schema_name> TO <my_db_account>;
+ALTER DEFAULT PRIVILEGES IN SCHEMA <schema_name> GRANT SELECT ON TABLES TO <my_db_account>;
 ```
