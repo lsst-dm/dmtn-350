@@ -1,8 +1,7 @@
 # Setting up Butler for EDP2
 
 ```{abstract}
-This tech note describes how to setup a LSST Butler at iDAC to be used with the Rubin
-Early Data Preview 2.
+This tech note describes how to setup a LSST Butler at iDAC to be used with the Rubin Early Data Preview 2.
 ```
 
 ## Prepare a Postgres DB
