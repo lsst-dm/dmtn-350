@@ -1,7 +1,7 @@
-# Setting up Butler for EDP2
+# Setting up Butler for (Full) DP2
 
 ```{abstract}
-This tech note describes how to setup a LSST Butler at iDAC to be used with the Rubin Early Data Preview 2.
+This tech note describes how to setup a LSST Butler at iDAC to be used with the Rubin Data Preview 2.
 ```
 
 ## Prepare a Postgres DB
@@ -27,20 +27,19 @@ other than `rubin`, see section `Database account` below.
 
 ## The file layout of DP2 data
 
-Under the iDAC storage path were DP2 data are transferred (we refer this directory
-as \<rootDir\>), there should be at least two directories: `dp2`, `raw`.
+Under the iDAC storage path where DP2 data are transferred (we refer this directory
+as \<rootDir\>), there should be at least three directories: `dp2`, `raw` and `ancillary`.
 
 - `dp2` is where most of the DP2 products are stored
-  - `dp2/etc/e-dp2-db-export.tgz` is a tar ball of parquet files, exported from the
-     EDP2 database at the USDF. 
-- `raw` contains a directory `refcats`, and in the future, other data
-
-`dp2` and `refcats` are the two main categories of data in the EDP2.
+  - `dp2/etc/f-dp2-db-export.tgz` is a tar ball of parquet files, exported from the
+     full DP2 database at the USDF. 
+- `raw` contains two data types: `raw` and `refcats`, in their respective directories.
+- `ancillary` contains the calibration data
 
 
 ## Import Butler DB
 
-Untar the above `e-dp2-db-export.tgz` to a local storage. We will refer this directory
+Untar the above `f-dp2-db-export.tgz` to a local storage. We will refer this directory
 as \<dp2-export\>.
 
 The following command will use `butler_transfer` to import those parquet files to
@@ -57,38 +56,73 @@ cd butler_transform
 git checkout 1.1.0
 ```
 
-There are two ways to ingest the parquet files to the butler. They are related to how
-file paths are stored in the butler database.
+### Update path mapping function
 
-### Relative path ingestion
+File paths will be stored to the database relative to your butler repo.
+Alse see the `buter.yaml` below. 
 
-This method will store to the database with file paths relative to your butler repo.
-Alse see the `buter.yaml` below. To use this method, run the following command:
+To do so, you will need to modify mapping function `_map_files_for_usdf` by editing
+`butler_transform/python/lsst/butler_transform/releases/dp2/_datastore_map.py`. 
+The new function should look like 
 
 ```
-uv run python -m lsst.butler_transform.releases.dp2.import_dp2 --mini \
+def _map_files_for_usdf(rows: Sequence[DatastoreNameAndPath]) -> None:
+    for row in rows:
+        """ This path layour follows the file layout in RSE"""
+        row["datastore_name"] = USDF_DATASTORE_NAME
+
+        # The paths are absolute URIs to the files at USDF.  If you needed to
+        # modify these, you could do something like:
+        # row["path"] = row["path"].replace("file:///sdf/group/rubin/repo/dp2_prep", "file:///something_else")
+        path = row["path"]
+        if path.startswith("file:///sdf/group/rubin/repo/dp2_prep"):
+            # `dp2` category
+            row["path"] = path.replace(
+                "file:///sdf/group/rubin/repo/dp2_prep",
+                "dp2",
+                1,
+            )
+        elif path.startswith(
+            "file:///sdf/data/rubin/rses/lsst/butlerdisk/rucio/repo/ancillary/LSSTCam/calib"
+        ):
+            # `calib` category
+            row["path"] = path.replace(
+                "file:///sdf/data/rubin/rses/lsst/butlerdisk/rucio/repo/ancillary/LSSTCam/calib",
+                "ancillary/LSSTCam/calib",
+                1,
+            )
+        elif path.startswith("file:///sdf/data/rubin/shared/refcats"):
+            # `refcats` category
+            row["path"] = path.replace(
+                "file:///sdf/data/rubin/shared/refcats",
+                "raw/refcats",
+                1,
+            )
+        elif path.startswith("file:///sdf/data/rubin/lsstdata/offline/instrument/LSSTCam"):
+            # `raw` category
+            row["path"] = path.replace(
+                "file:///sdf/data/rubin/lsstdata/offline/instrument/LSSTCam",
+                "raw/LSSTCam",
+                1,
+            )
+        else:
+            raise ValueError(f"path starting with an unexpected prefix {path}")
+```
+
+### Import the DB
+
+Run the following command:
+
+```
+uv run python -m lsst.butler_transform.releases.dp2.import_dp2 --file-map usdf \
     <dp2-export> schema_name postgresql://192.168.0.100:5432/lsstdb1
 ```
 
-- `--mini`: Set up repository for the “early DP2” release instead of “full” DP2 release.
+- `--file-map usdf`: This tells `butler_transform` to use the mapping function above.
 - `schema_name`: Postgres schema name to use for the imported Butler repository. The
    schema name will be used in the `butler.yaml` file when creating the butler repo.
    Avoid using hyphen (`-`) in the schema name.
 
-### Ingest with storage absolute path
-
-This method will store to the database with absolute file paths. To use it, you will
-first need to extend the `butler_tranform` by adding a path mapping function. An
-example of this by the FrDF can be found at
-https://github.com/lsst-dm/butler_transform/pull/22/changes.
-
-Using the above example from the FrDF (so the mapping parameter in CLI is `frdf`)
-
-```
-uv run python -m lsst.butler_transform.releases.dp2.import_dp2 --mini \
-    --file-map frdf \
-    <dp2-export> schema_name postgresql://192.168.0.100:5432/lsstdb1
-```
 
 ## Create Butler Repo
 
@@ -100,37 +134,9 @@ datastore:
   cls: lsst.daf.butler.datastores.chainedDatastore.ChainedDatastore
   datastores:
     - cls: lsst.daf.butler.datastores.fileDatastore.FileDatastore
-      #name: dp2
       records:
         table: dp2_datastore_records
-      root: <butlerRoot>/dp2
-    - cls: lsst.daf.butler.datastores.fileDatastore.FileDatastore
-      #name: refcats
-      records:
-        table: refcats_datastore_records
-      root: <butlerRoot>/raw/refcats
-registry:
-  db: postgresql://192.168.0.100:5432/lsstdb1
-  managers:
-    attributes: lsst.daf.butler.registry.attributes.DefaultButlerAttributeManager
-    collections: lsst.daf.butler.registry.collections.synthIntKey.SynthIntKeyCollectionManager
-    datasets: lsst.daf.butler.registry.datasets.byDimensions.ByDimensionsDatasetRecordStorageManagerUUID
-    datastores: lsst.daf.butler.registry.bridge.monolithic.MonolithicDatastoreRegistryBridgeManager
-    dimensions: lsst.daf.butler.registry.dimensions.static.StaticDimensionRecordStorageManager
-    opaque: lsst.daf.butler.registry.opaque.ByNameOpaqueTableStorageManager
-  namespace: schema_name
-```
-
-If you create the butler database using absolute path, create `butler.yaml` like
-this:
-
-```
-datastore:
-  cls: lsst.daf.butler.datastores.fileDatastore.FileDatastore
-  name: dp2
-  records:
-    table: dp2_datastore_records
-  root: <butlerRoot>
+      root: <butlerRoot>
 registry:
   db: postgresql://192.168.0.100:5432/lsstdb1
   managers:
