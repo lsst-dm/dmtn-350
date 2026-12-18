@@ -1,11 +1,11 @@
 [![Website](https://img.shields.io/badge/dmtn--350-lsst.io-brightgreen.svg)](https://dmtn-350.lsst.io)
 [![CI](https://github.com/lsst-dm/dmtn-350/actions/workflows/ci.yaml/badge.svg)](https://github.com/lsst-dm/dmtn-350/actions/workflows/ci.yaml)
 
-# Setting up Butler for DP2
+# Setting up Butler for EDP2
 
 ## DMTN-350
 
-This tech note describes how to setup a LSST Butler at iDAC to be used with the Rubin Data Preview 2.
+This tech note describes how to setup a LSST Butler at iDAC to be used with the Rubin Early Data Preview 2.
 
 **Links:**
 
